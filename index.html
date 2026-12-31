@@ -129,7 +129,59 @@
     background: var(--accent); border: 2px solid var(--surface);
   }
   .divider { height: 1px; background: var(--border); margin: 14px 0; }
-  /* EXTEND:CSS */
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.5px; color: var(--muted); padding: 5px 0; cursor: pointer;
+  }
+  .toggle-row input { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+  .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .chip {
+    border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--text); border-radius: 8px; padding: 6px 8px;
+    font-size: 11.5px; cursor: pointer; transition: .18s; text-align: center;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  .chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .stats {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+    gap: 8px; margin-top: 12px;
+  }
+  .stat {
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 9px; padding: 7px 10px; font-size: 11px; color: var(--muted);
+  }
+  .stat b { display: block; color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; margin-top: 1px; }
+  .stat small { font-size: 10.5px; opacity: .8; }
+  .charts {
+    display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 16px; margin-top: 16px;
+  }
+  .chart-card { padding: 13px 15px 12px; }
+  .chart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .chart-head h3 { font-size: 13px; margin: 0; font-weight: 600; }
+  .legend { display: flex; gap: 11px; font-size: 11px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .legend i { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+  .chart-box { height: 185px; margin-top: 8px; }
+  .chart-box canvas { width: 100%; height: 100%; display: block; }
+  footer {
+    margin-top: 18px; padding: 14px 18px; font-size: 12px; color: var(--muted);
+    display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+  .formula { font-family: "Cambria Math", "Times New Roman", serif; font-size: 13px; color: var(--text); }
+  .kbd {
+    border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px;
+    padding: 1px 5px; font-size: 10.5px; color: var(--muted); background: var(--surface-2);
+  }
+  @media (max-width: 1120px) {
+    .charts { grid-template-columns: 1fr 1fr; }
+    .charts .chart-card:first-child { grid-column: 1 / -1; }
+  }
+  @media (max-width: 680px) {
+    .charts { grid-template-columns: 1fr; }
+    .charts .chart-card:first-child { grid-column: auto; }
+  }
   @media (max-width: 980px) {
     .layout { grid-template-columns: 1fr; }
     .stage-box { height: 380px; }
@@ -153,7 +205,7 @@
       </div>
     </div>
     <div class="header-actions">
-      <!-- EXTEND:HEADER -->
+      <a class="icon-btn" id="repoLink" href="https://github.com/" target="_blank" rel="noopener" title="GitHub 作品集">⌘ GitHub</a>
       <button class="icon-btn" id="themeBtn" title="切换深浅色主题">◐ 主题</button>
     </div>
   </header>
@@ -166,7 +218,7 @@
           <button class="btn primary" id="playBtn">⏸ 暂停</button>
           <button class="btn" id="stepBtn" title="暂停时单步推进">⏭ 单步</button>
           <button class="btn" id="resetBtn">↺ 重置</button>
-          <!-- EXTEND:STAGE_CONTROLS -->
+          <button class="btn" id="exportBtn" title="导出仿真数据 CSV">⤓ CSV</button>
         </div>
       </div>
       <div class="stage-box">
@@ -178,7 +230,13 @@
           <div class="hud-item">仿真时间<b id="hudTime">0.00 s</b></div>
         </div>
       </div>
-      <!-- EXTEND:STAGE_FOOTER -->
+      <div class="stats">
+        <div class="stat">小角理论周期 T₀<small>2π√(L/g)</small><b id="stT0">—</b></div>
+        <div class="stat">有限振幅周期 T<small>椭圆积分精确修正</small><b id="stTexact">—</b></div>
+        <div class="stat">实测周期 T<sub>meas</sub><small>同向过零间隔</small><b id="stTmeas">—</b></div>
+        <div class="stat">小角近似偏差<small>(T − T₀) / T₀</small><b id="stDev">—</b></div>
+        <div class="stat">机械能漂移<small>ΔE / E₀</small><b id="stDrift">—</b></div>
+      </div>
     </section>
 
     <aside class="card panel">
@@ -212,10 +270,84 @@
         <div class="field-top"><label for="speed">时间倍率</label><output id="speedVal">1.00×</output></div>
         <input type="range" id="speed" min="0.1" max="3" step="0.05" value="1">
       </div>
-      <!-- EXTEND:PANEL -->
+      <div class="divider"></div>
+      <h2>周期性驱动力</h2>
+      <div class="field">
+        <div class="field-top"><label for="F0">驱动力幅值 F₀</label><output id="F0Val">0.00 N</output></div>
+        <input type="range" id="F0" min="0" max="1.5" step="0.01" value="0">
+      </div>
+      <div class="field">
+        <div class="field-top"><label for="wd">驱动角频率 ω<sub>d</sub></label><output id="wdVal">3.13 rad/s</output></div>
+        <input type="range" id="wd" min="0.2" max="10" step="0.01" value="3.13">
+      </div>
+      <label class="toggle-row"><span>ω<sub>d</sub> 锁定固有频率 √(g/L)</span><input type="checkbox" id="lockWd" checked></label>
+      <div class="divider"></div>
+      <h2>重力环境</h2>
+      <div class="preset-grid" id="gravityPresets">
+        <button class="chip active" data-g="9.81">地球 9.81</button>
+        <button class="chip" data-g="1.62">月球 1.62</button>
+        <button class="chip" data-g="3.71">火星 3.71</button>
+        <button class="chip" data-g="24.79">木星 24.79</button>
+      </div>
+      <div class="divider"></div>
+      <h2>实验预设</h2>
+      <div class="preset-grid" id="scenes">
+        <button class="chip" data-scene="small">理想小角摆动</button>
+        <button class="chip" data-scene="large">大角非线性</button>
+        <button class="chip" data-scene="damped">阻尼衰减</button>
+        <button class="chip" data-scene="resonance">受迫共振</button>
+        <button class="chip" data-scene="moon">月球慢摆</button>
+        <button class="chip" data-scene="overtop">翻滚运动</button>
+      </div>
+      <div class="divider"></div>
+      <h2>可视化选项</h2>
+      <label class="toggle-row"><span>小角近似对照（虚线摆）</span><input type="checkbox" id="showApprox" checked></label>
+      <label class="toggle-row"><span>速度 / 受力矢量</span><input type="checkbox" id="showVectors"></label>
+      <label class="toggle-row"><span>摆球运动拖尾</span><input type="checkbox" id="showTrail" checked></label>
+      <div class="divider"></div>
+      <p class="hint" style="margin:0">
+        快捷键：<span class="kbd">Space</span> 播放/暂停 ·
+        <span class="kbd">R</span> 重置 · <span class="kbd">S</span> 单步
+      </p>
     </aside>
   </div>
-  <!-- EXTEND:CHARTS -->
+  <div class="charts">
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h3>角度–时间 θ(t)</h3>
+        <div class="legend">
+          <span><i style="background:var(--accent)"></i>精确非线性</span>
+          <span><i style="background:var(--accent-2);opacity:.85"></i>小角近似对照</span>
+        </div>
+      </div>
+      <div class="chart-box"><canvas id="chartTheta"></canvas></div>
+    </section>
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h3>相空间 θ–ω</h3>
+        <div class="legend"><span><i style="background:var(--accent)"></i>运动轨迹</span></div>
+      </div>
+      <div class="chart-box"><canvas id="chartPhase"></canvas></div>
+    </section>
+    <section class="card chart-card">
+      <div class="chart-head">
+        <h3>能量演化 E(t)</h3>
+        <div class="legend">
+          <span><i style="background:var(--accent)"></i>总能量</span>
+          <span><i style="background:#10b981"></i>动能</span>
+          <span><i style="background:var(--accent-2)"></i>势能</span>
+        </div>
+      </div>
+      <div class="chart-box"><canvas id="chartEnergy"></canvas></div>
+    </section>
+  </div>
+  <footer class="card">
+    <div>
+      <div class="formula">mL²θ̈ = −mgL·sinθ − b·θ̇ + F₀·cos(ω<sub>d</sub>t)·L·cosθ</div>
+      <div>固定步长 1/240 s 的四阶龙格-库塔积分 · 小角周期 T₀ = 2π√(L/g) · 有限振幅周期由完全椭圆积分 K(sin(θ<sub>max</sub>/2)) 给出</div>
+    </div>
+    <div>单摆物理模拟器 · <a id="footerRepo" href="https://github.com/" target="_blank" rel="noopener">GitHub 作品集</a></div>
+  </footer>
 </div>
 
 <script>
@@ -272,13 +404,19 @@
     while (state.th < -Math.PI) state.th += 2 * Math.PI;
     while (approx.th > Math.PI) approx.th -= 2 * Math.PI;
     while (approx.th < -Math.PI) approx.th += 2 * Math.PI;
+    onStep(dt);
   }
 
   function reset() {
     state.th = params.theta0; state.om = params.omega0; state.t = 0;
     approx.th = params.theta0; approx.om = params.omega0;
     trail.length = 0;
-    // EXTEND:RESET
+    history.length = 0;
+    zeroCrossings.length = 0;
+    prevTh = state.th;
+    sampleCount = 0;
+    const e = energy();
+    E0 = e.k + e.p;
   }
 
   function energy() {
@@ -287,6 +425,204 @@
       k: 0.5 * m * L * L * state.om * state.om,
       p: m * g * L * (1 - Math.cos(state.th))
     };
+  }
+
+  // ---- 数据分析与图表 ----
+  const history = [];
+  const zeroCrossings = [];
+  let prevTh = params.theta0;
+  let sampleCount = 0;
+  let E0 = null;
+  const view = { approx: true, vectors: false, trail: true };
+  const chartBoxes = {};
+
+  function onStep(dt) {
+    if (prevTh <= 0 && state.th > 0 && state.om > 0) {
+      const d = state.th - prevTh;
+      const frac = d !== 0 ? Math.min(1, Math.max(0, -prevTh / d)) : 0;
+      const tc = state.t - dt + frac * dt;
+      const last = zeroCrossings[zeroCrossings.length - 1];
+      if (last === undefined || tc - last > 0.05) zeroCrossings.push(tc);
+      if (zeroCrossings.length > 6) zeroCrossings.shift();
+    }
+    prevTh = state.th;
+    if (++sampleCount % 4 === 0) {
+      const e = energy();
+      history.push({
+        t: state.t, th: state.th, om: state.om, ath: approx.th,
+        ek: e.k, ep: e.p, e: e.k + e.p
+      });
+      if (history.length > 960) history.shift();
+    }
+  }
+
+  // 完全椭圆积分 K(k)，用算术-几何平均值 (AGM) 快速收敛
+  function ellipticK(k) {
+    let a = 1, b = Math.sqrt(Math.max(0, 1 - k * k));
+    for (let i = 0; i < 30 && Math.abs(a - b) > 1e-12; i++) {
+      const na = (a + b) / 2, nb = Math.sqrt(a * b);
+      a = na; b = nb;
+    }
+    return Math.PI / (2 * a);
+  }
+
+  function periods() {
+    const { L, g, m } = params;
+    const T0 = 2 * Math.PI * Math.sqrt(L / g);
+    const e = energy();
+    const cosMax = Math.max(-1, Math.min(1, 1 - (e.k + e.p) / (m * g * L)));
+    const thMax = Math.acos(cosMax);
+    const overtop = thMax >= Math.PI - 1e-4;
+    const T = overtop ? null : T0 * (2 / Math.PI) * ellipticK(Math.sin(thMax / 2));
+    const Tmeas = zeroCrossings.length >= 2
+      ? zeroCrossings[zeroCrossings.length - 1] - zeroCrossings[zeroCrossings.length - 2]
+      : null;
+    return { T0, T, Tmeas, overtop };
+  }
+
+  function setupChart(id) {
+    const c = document.getElementById(id);
+    const r = c.getBoundingClientRect();
+    const old = chartBoxes[id];
+    if (!old || old.w !== r.width || old.h !== r.height) {
+      const s = resize(c);
+      chartBoxes[id] = { canvas: c, ctx: c.getContext("2d"), w: s.w, h: s.h };
+    }
+    return chartBoxes[id];
+  }
+
+  function chartGrid(box, xLabel, yLabel) {
+    const { ctx: g, w, h } = box;
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = css("--surface-2");
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = css("--grid"); g.lineWidth = 1;
+    for (let i = 1; i < 4; i++) {
+      const y = h * i / 4;
+      g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+    }
+    for (let i = 1; i < 5; i++) {
+      const x = w * i / 5;
+      g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke();
+    }
+    g.fillStyle = css("--muted"); g.font = "10px system-ui, sans-serif";
+    if (yLabel) g.fillText(yLabel, 8, 13);
+    if (xLabel) { g.textAlign = "right"; g.fillText(xLabel, w - 8, h - 7); g.textAlign = "left"; }
+  }
+
+  function drawThetaChart() {
+    const box = setupChart("chartTheta");
+    const { ctx: g, w, h } = box;
+    const tMax = Math.max(12, state.t), tMin = tMax - 12;
+    chartGrid(box, "最近 12 s", "θ (rad)");
+    const pts = history.filter(p => p.t >= tMin);
+    let maxA = 0.4;
+    for (const p of pts) {
+      maxA = Math.max(maxA, Math.abs(p.th), view.approx ? Math.abs(p.ath) : 0);
+    }
+    maxA *= 1.15;
+    const X = t => (t - tMin) / (tMax - tMin) * w;
+    const Y = v => h / 2 - v / maxA * (h / 2 - 16);
+    g.strokeStyle = css("--border"); g.setLineDash([3, 4]);
+    g.beginPath(); g.moveTo(0, Y(0)); g.lineTo(w, Y(0)); g.stroke(); g.setLineDash([]);
+    g.fillStyle = css("--muted"); g.font = "10px system-ui, sans-serif";
+    g.fillText("+" + maxA.toFixed(1), 6, Y(maxA) + 10);
+    g.fillText("-" + maxA.toFixed(1), 6, Y(-maxA) - 2);
+    if (pts.length > 1) {
+      if (view.approx) {
+        g.strokeStyle = css("--accent-2"); g.lineWidth = 1.5; g.globalAlpha = .9;
+        g.setLineDash([5, 4]); g.beginPath();
+        pts.forEach((p, i) => i ? g.lineTo(X(p.t), Y(p.ath)) : g.moveTo(X(p.t), Y(p.ath)));
+        g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+      }
+      g.strokeStyle = css("--accent"); g.lineWidth = 2;
+      g.beginPath();
+      pts.forEach((p, i) => i ? g.lineTo(X(p.t), Y(p.th)) : g.moveTo(X(p.t), Y(p.th)));
+      g.stroke();
+    }
+  }
+
+  function drawPhaseChart() {
+    const box = setupChart("chartPhase");
+    const { ctx: g, w, h } = box;
+    chartGrid(box, "θ (rad)", "ω (rad/s)");
+    let maxTh = 0.5, maxOm = 1;
+    for (const p of history) {
+      maxTh = Math.max(maxTh, Math.abs(p.th));
+      maxOm = Math.max(maxOm, Math.abs(p.om));
+    }
+    maxTh = Math.min(Math.PI, maxTh * 1.15);
+    maxOm *= 1.15;
+    const X = v => w / 2 + v / maxTh * (w / 2 - 14);
+    const Y = v => h / 2 - v / maxOm * (h / 2 - 14);
+    g.strokeStyle = css("--border"); g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2);
+    g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.stroke();
+    for (let i = 1; i < history.length; i++) {
+      const a = history[i - 1], b = history[i];
+      g.strokeStyle = css("--accent");
+      g.globalAlpha = 0.12 + 0.88 * (i / history.length);
+      g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(X(a.th), Y(a.om)); g.lineTo(X(b.th), Y(b.om)); g.stroke();
+    }
+    g.globalAlpha = 1;
+    g.fillStyle = css("--danger");
+    g.beginPath(); g.arc(X(state.th), Y(state.om), 4, 0, Math.PI * 2); g.fill();
+    g.fillStyle = css("--muted"); g.font = "10px system-ui, sans-serif";
+    g.fillText("±" + maxOm.toFixed(1) + " rad/s", 6, 13);
+    g.textAlign = "right"; g.fillText("±" + maxTh.toFixed(1) + " rad", w - 6, h - 7); g.textAlign = "left";
+  }
+
+  function drawEnergyChart() {
+    const box = setupChart("chartEnergy");
+    const { ctx: g, w, h } = box;
+    chartGrid(box, "最近 12 s", "E (J)");
+    const tMax = Math.max(12, state.t), tMin = tMax - 12;
+    const pts = history.filter(p => p.t >= tMin);
+    let maxE = 0.1;
+    for (const p of pts) maxE = Math.max(maxE, p.e, p.ek, p.ep);
+    maxE *= 1.15;
+    const X = t => (t - tMin) / (tMax - tMin) * w;
+    const Y = v => h - 12 - v / maxE * (h - 26);
+    const series = [
+      { key: "ep", color: css("--accent-2"), width: 1.4 },
+      { key: "ek", color: "#10b981", width: 1.4 },
+      { key: "e", color: css("--accent"), width: 2.1 }
+    ];
+    for (const s of series) {
+      if (pts.length < 2) continue;
+      g.strokeStyle = s.color; g.lineWidth = s.width;
+      g.beginPath();
+      pts.forEach((p, i) => i ? g.lineTo(X(p.t), Y(p[s.key])) : g.moveTo(X(p.t), Y(p[s.key])));
+      g.stroke();
+    }
+    g.fillStyle = css("--muted"); g.font = "10px system-ui, sans-serif";
+    g.fillText(maxE.toFixed(2) + " J", 6, 13);
+  }
+
+  function drawArrow(g, x1, y1, x2, y2, color, label) {
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+    if (len < 6) return;
+    const ux = dx / len, uy = dy / len;
+    g.strokeStyle = color; g.fillStyle = color; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+    const head = 7;
+    g.beginPath();
+    g.moveTo(x2, y2);
+    g.lineTo(x2 - head * ux - head * .5 * uy, y2 - head * uy + head * .5 * ux);
+    g.lineTo(x2 - head * ux + head * .5 * uy, y2 - head * uy - head * .5 * ux);
+    g.closePath(); g.fill();
+    if (label) { g.font = "600 10.5px system-ui, sans-serif"; g.fillText(label, x2 + 5, y2 - 4); }
+  }
+
+  function exportCSV() {
+    const rows = ["t_s,theta_rad,omega_rad_s,small_angle_theta_rad,kinetic_J,potential_J,total_J"];
+    for (const p of history) rows.push([p.t, p.th, p.om, p.ath, p.ek, p.ep, p.e].map(v => v.toFixed(6)).join(","));
+    const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "pendulum-data.csv"; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   // ---- 画布 ----
@@ -347,7 +683,7 @@
       pivotY + (arcR + 10) * Math.cos(state.th / 2) + 4);
 
     // 轨迹拖尾
-    if (trail.length > 1) {
+    if (view.trail && trail.length > 1) {
       for (let i = 1; i < trail.length; i++) {
         ctx.beginPath();
         ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
@@ -376,7 +712,35 @@
     ctx.beginPath(); ctx.arc(bobX, bobY, bobR, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = css("--surface"); ctx.lineWidth = 2; ctx.stroke();
 
-    // EXTEND:RENDER_STAGE
+    // 小角近似对照摆（虚线）
+    if (view.approx && Math.abs(state.th - approx.th) > 0.002) {
+      const ax = pivotX + rod * Math.sin(approx.th);
+      const ay = pivotY + rod * Math.cos(approx.th);
+      ctx.setLineDash([6, 5]);
+      ctx.strokeStyle = css("--accent-2"); ctx.lineWidth = 1.6; ctx.globalAlpha = .75;
+      ctx.beginPath(); ctx.moveTo(pivotX, pivotY); ctx.lineTo(ax, ay); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(ax, ay, bobR * .68, 0, Math.PI * 2);
+      ctx.stroke(); ctx.globalAlpha = 1;
+    }
+
+    // 速度与受力矢量
+    if (view.vectors) {
+      const { L, g, m, b } = params;
+      const tx = Math.cos(state.th), ty = -Math.sin(state.th); // 切向单位矢量（θ 增大方向）
+      const rx = -Math.sin(state.th), ry = -Math.cos(state.th); // 指向支点（张力方向）
+      const v = L * state.om;
+      const vScale = 14 / Math.max(1, Math.sqrt(g * L));
+      drawArrow(ctx, bobX, bobY, bobX + tx * v * vScale, bobY + ty * v * vScale, "#10b981", "v");
+      const fg = Math.min(70, m * g * 4.2);
+      drawArrow(ctx, bobX, bobY, bobX, bobY + fg, "#f97316", "mg");
+      const ft = -m * g * Math.sin(state.th);
+      drawArrow(ctx, bobX, bobY, bobX + tx * ft * 4.2, bobY + ty * ft * 4.2, "#a855f7", "Fₜ");
+      const tension = m * (g * Math.cos(state.th) + L * state.om * state.om);
+      if (tension > 0) {
+        drawArrow(ctx, bobX, bobY, bobX + rx * Math.min(70, tension * 4.2), bobY + ry * Math.min(70, tension * 4.2), "#06b6d4", "T");
+      }
+    }
   }
 
   function updateHUD() {
@@ -385,7 +749,14 @@
     document.getElementById("hudOmega").textContent = state.om.toFixed(2) + " rad/s";
     document.getElementById("hudEnergy").textContent = (e.k + e.p).toFixed(3) + " J";
     document.getElementById("hudTime").textContent = state.t.toFixed(2) + " s";
-    // EXTEND:HUD
+    const p = periods();
+    const set = (id, txt) => document.getElementById(id).textContent = txt;
+    set("stT0", p.T0.toFixed(3) + " s");
+    set("stTexact", p.overtop ? "翻滚 (E ≥ 2mgL)" : p.T.toFixed(3) + " s");
+    set("stTmeas", p.Tmeas ? p.Tmeas.toFixed(3) + " s" : "测量中…");
+    set("stDev", p.overtop ? "—" : "+" + ((p.T - p.T0) / p.T0 * 100).toFixed(2) + "%");
+    const drift = E0 ? ((e.k + e.p) - E0) / Math.max(Math.abs(E0), 1e-6) * 100 : 0;
+    set("stDrift", (drift >= 0 ? "+" : "") + drift.toFixed(2) + "%");
   }
 
   // ---- 拖拽交互 ----
@@ -422,13 +793,18 @@
     if (!dragging) return;
     dragging = false;
     canvas.classList.remove("dragging");
-    // EXTEND:END_DRAG
+    history.length = 0;
+    zeroCrossings.length = 0;
+    prevTh = state.th;
+    sampleCount = 0;
+    const e = energy();
+    E0 = e.k + e.p;
   }
   canvas.addEventListener("pointerup", endDrag);
   canvas.addEventListener("pointercancel", endDrag);
 
   // ---- 控件绑定 ----
-  const inputs = ["L", "g", "m", "b", "theta0", "omega0", "speed"];
+  const inputs = ["L", "g", "m", "b", "theta0", "omega0", "speed", "F0", "wd"];
   const fmt = {
     L: v => v.toFixed(2) + " m",
     g: v => v.toFixed(2) + " m/s²",
@@ -436,7 +812,9 @@
     b: v => v.toFixed(3) + " N·m·s",
     theta0: v => v.toFixed(0) + "°",
     omega0: v => v.toFixed(2) + " rad/s",
-    speed: v => v.toFixed(2) + "×"
+    speed: v => v.toFixed(2) + "×",
+    F0: v => v.toFixed(2) + " N",
+    wd: v => v.toFixed(2) + " rad/s"
   };
   function syncControls() {
     for (const id of inputs) {
@@ -444,14 +822,36 @@
       document.getElementById(id).value = val;
       document.getElementById(id + "Val").textContent = fmt[id](val);
     }
-    // EXTEND:SYNC_CONTROLS
+    if (document.getElementById("lockWd").checked) {
+      params.wd = Math.sqrt(params.g / params.L);
+    }
+    document.getElementById("wd").value = params.wd;
+    document.getElementById("wdVal").textContent = fmt.wd(params.wd);
+    document.querySelectorAll("#gravityPresets .chip").forEach(el => {
+      el.classList.toggle("active", Math.abs(parseFloat(el.dataset.g) - params.g) < .01);
+    });
   }
   for (const id of inputs) {
     document.getElementById(id).addEventListener("input", ev => {
       const v = parseFloat(ev.target.value);
       params[id] = id === "theta0" ? v * Math.PI / 180 : v;
       document.getElementById(id + "Val").textContent = fmt[id](v);
-      // EXTEND:ON_INPUT
+      if (id === "wd") document.getElementById("lockWd").checked = false;
+      if (id === "g" || id === "L") {
+        if (document.getElementById("lockWd").checked) {
+          params.wd = Math.sqrt(params.g / params.L);
+          document.getElementById("wd").value = params.wd;
+          document.getElementById("wdVal").textContent = fmt.wd(params.wd);
+        }
+      }
+      if (id === "g") {
+        document.querySelectorAll("#gravityPresets .chip").forEach(el => {
+          el.classList.toggle("active", Math.abs(parseFloat(el.dataset.g) - params.g) < .01);
+        });
+      }
+      history.length = 0;
+      zeroCrossings.length = 0;
+      prevTh = state.th;
       if (id === "theta0" || id === "omega0") reset();
     });
   }
@@ -491,13 +891,64 @@
     }
     renderStage();
     updateHUD();
-    // EXTEND:LOOP
+    drawThetaChart();
+    drawPhaseChart();
+    drawEnergyChart();
     requestAnimationFrame(loop);
   }
+  // ---- 预设、开关与快捷键 ----
+  const scenePresets = {
+    small:     { L: 1.0, g: 9.81, m: 1, b: 0,     theta0: 10,  omega0: 0,   F0: 0 },
+    large:     { L: 1.0, g: 9.81, m: 1, b: 0,     theta0: 100, omega0: 0,   F0: 0 },
+    damped:    { L: 1.0, g: 9.81, m: 1, b: 0.18,  theta0: 60,  omega0: 0,   F0: 0 },
+    resonance: { L: 1.0, g: 9.81, m: 1, b: 0.04,  theta0: 5,   omega0: 0,   F0: 0.12 },
+    moon:      { L: 1.0, g: 1.62, m: 1, b: 0.01,  theta0: 40,  omega0: 0,   F0: 0 },
+    overtop:   { L: 1.0, g: 9.81, m: 1, b: 0,     theta0: 170, omega0: 3.5, F0: 0 }
+  };
+  document.getElementById("scenes").addEventListener("click", ev => {
+    const btn = ev.target.closest(".chip");
+    if (!btn) return;
+    const preset = scenePresets[btn.dataset.scene];
+    if (!preset) return;
+    Object.assign(params, preset);
+    params.theta0 *= Math.PI / 180;
+    document.getElementById("lockWd").checked = true;
+    params.wd = Math.sqrt(params.g / params.L);
+    document.querySelectorAll("#scenes .chip").forEach(el => el.classList.toggle("active", el === btn));
+    syncControls();
+    reset();
+  });
+  document.getElementById("gravityPresets").addEventListener("click", ev => {
+    const btn = ev.target.closest(".chip");
+    if (!btn) return;
+    params.g = parseFloat(btn.dataset.g);
+    document.getElementById("lockWd").checked = true;
+    params.wd = Math.sqrt(params.g / params.L);
+    syncControls();
+    reset();
+  });
+  document.getElementById("lockWd").addEventListener("change", ev => {
+    if (ev.target.checked) {
+      params.wd = Math.sqrt(params.g / params.L);
+      syncControls();
+    }
+  });
+  for (const [id, key] of [["showApprox", "approx"], ["showVectors", "vectors"], ["showTrail", "trail"]]) {
+    document.getElementById(id).addEventListener("change", ev => { view[key] = ev.target.checked; });
+  }
+  document.getElementById("exportBtn").addEventListener("click", exportCSV);
+  window.addEventListener("keydown", ev => {
+    if (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA") return;
+    if (ev.code === "Space") { ev.preventDefault(); playBtn.click(); }
+    else if (ev.key === "r" || ev.key === "R") reset();
+    else if (ev.key === "s" || ev.key === "S") document.getElementById("stepBtn").click();
+  });
+
   function onResize() { const s = resize(canvas); W = s.w; H = s.h; }
   window.addEventListener("resize", onResize);
   onResize();
   syncControls();
+  reset();
   requestAnimationFrame(loop);
 })();
 </script>
