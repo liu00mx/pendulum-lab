@@ -73,7 +73,7 @@ $$mL^2\ddot{\theta}=-mgL\sin\theta-b\dot{\theta}+F_0\cos(\omega_d t)\,L\cos\thet
 
 ## GitHub 作品集
 
-- 仓库链接：https://github.com/ （同步完成后回填为本仓库直达地址）
+- 仓库链接：https://github.com/liu00mx/pendulum-lab
 - 提交历史：至少 3 次按主题拆分的清晰 Commit，可从 `git log` 查看完整演进过程
 - 单文件入口：[`index.html`](./index.html)
 
