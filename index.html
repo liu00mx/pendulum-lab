@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>单摆物理模拟器 · Pendulum Lab</title>
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --border: #e3e8f0;
+    --text: #182234;
+    --muted: #64748b;
+    --accent: #2563eb;
+    --accent-soft: #dbeafe;
+    --accent-2: #f59e0b;
+    --danger: #e11d48;
+    --grid: #edf1f7;
+    --shadow: 0 8px 28px rgba(24, 34, 52, .06);
+    --radius: 14px;
+  }
+  [data-theme="dark"] {
+    --bg: #0d1320;
+    --surface: #151e2e;
+    --surface-2: #1b2638;
+    --border: #28354a;
+    --text: #e8eef8;
+    --muted: #93a4bd;
+    --accent: #60a5fa;
+    --accent-soft: #1e3a5f;
+    --accent-2: #fbbf24;
+    --danger: #fb7185;
+    --grid: #202c40;
+    --shadow: 0 10px 30px rgba(0, 0, 0, .28);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Microsoft YaHei", system-ui, sans-serif;
+    line-height: 1.5;
+    min-height: 100vh;
+    transition: background .25s, color .25s;
+  }
+  .wrap { max-width: 1360px; margin: 0 auto; padding: 20px 22px 32px; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; margin-bottom: 18px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-icon {
+    width: 40px; height: 40px; border-radius: 11px;
+    background: var(--accent-soft); color: var(--accent);
+    display: grid; place-items: center; flex: none;
+  }
+  .brand h1 { font-size: 20px; margin: 0; letter-spacing: -.02em; }
+  .brand p { margin: 0; color: var(--muted); font-size: 12.5px; }
+  .header-actions { display: flex; align-items: center; gap: 8px; }
+  .icon-btn {
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--text); border-radius: 9px; padding: 7px 12px;
+    font-size: 13px; cursor: pointer; transition: .18s;
+  }
+  .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .layout {
+    display: grid; grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 16px; align-items: start;
+  }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+  }
+  .stage-card { padding: 14px; position: relative; overflow: hidden; }
+  .stage-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; padding: 2px 4px 10px; flex-wrap: wrap;
+  }
+  .stage-title { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .hint { font-size: 12px; color: var(--muted); }
+  .stage-box { position: relative; width: 100%; height: 430px; }
+  #stage { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  #stage.dragging { cursor: grabbing; }
+  .hud {
+    position: absolute; left: 12px; top: 10px;
+    display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none;
+  }
+  .hud-item {
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 5px 9px; font-size: 11.5px; color: var(--muted);
+    backdrop-filter: blur(6px);
+  }
+  .hud-item b { color: var(--text); font-variant-numeric: tabular-nums; margin-left: 4px; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--text); border-radius: 9px; padding: 8px 14px;
+    font-size: 13px; font-weight: 600; cursor: pointer; transition: .18s;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn.primary:hover { filter: brightness(1.08); color: #fff; }
+  .panel { padding: 16px; }
+  .panel h2 { font-size: 14px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  .panel h2::before {
+    content: ""; width: 3px; height: 15px; border-radius: 2px; background: var(--accent);
+  }
+  .field { margin-bottom: 13px; }
+  .field-top {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 12.5px; margin-bottom: 5px;
+  }
+  .field-top label { color: var(--muted); }
+  .field-top output { font-weight: 600; font-variant-numeric: tabular-nums; }
+  input[type="range"] {
+    width: 100%; height: 5px; border-radius: 99px; appearance: none;
+    background: var(--border); outline: none; cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    appearance: none; width: 15px; height: 15px; border-radius: 50%;
+    background: var(--accent); border: 2px solid var(--surface);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .25);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 13px; height: 13px; border-radius: 50%;
+    background: var(--accent); border: 2px solid var(--surface);
+  }
+  .divider { height: 1px; background: var(--border); margin: 14px 0; }
+  /* EXTEND:CSS */
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: 1fr; }
+    .stage-box { height: 380px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <path d="M12 3v1M4 5h16"/><line x1="12" y1="5" x2="17.5" y2="16"/>
+          <circle cx="17.5" cy="17.5" r="3.2" fill="currentColor" fill-opacity=".2"/>
+          <path d="M12 5v11" stroke-dasharray="2 3" opacity=".45"/>
+        </svg>
+      </div>
+      <div>
+        <h1>单摆物理模拟器</h1>
+        <p>Nonlinear Pendulum Lab · 四阶龙格-库塔实时数值积分</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <!-- EXTEND:HEADER -->
+      <button class="icon-btn" id="themeBtn" title="切换深浅色主题">◐ 主题</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <section class="card stage-card">
+      <div class="stage-head">
+        <span class="stage-title">实验台 · 拖动摆球可设定初始角度</span>
+        <div class="controls">
+          <button class="btn primary" id="playBtn">⏸ 暂停</button>
+          <button class="btn" id="stepBtn" title="暂停时单步推进">⏭ 单步</button>
+          <button class="btn" id="resetBtn">↺ 重置</button>
+          <!-- EXTEND:STAGE_CONTROLS -->
+        </div>
+      </div>
+      <div class="stage-box">
+        <canvas id="stage"></canvas>
+        <div class="hud">
+          <div class="hud-item">摆角 θ<b id="hudTheta">0.0°</b></div>
+          <div class="hud-item">角速度 ω<b id="hudOmega">0.00 rad/s</b></div>
+          <div class="hud-item">机械能 E<b id="hudEnergy">0.000 J</b></div>
+          <div class="hud-item">仿真时间<b id="hudTime">0.00 s</b></div>
+        </div>
+      </div>
+      <!-- EXTEND:STAGE_FOOTER -->
+    </section>
+
+    <aside class="card panel">
+      <h2>物理参数</h2>
+      <div class="field">
+        <div class="field-top"><label for="L">摆长 L</label><output id="LVal">1.00 m</output></div>
+        <input type="range" id="L" min="0.3" max="3" step="0.01" value="1">
+      </div>
+      <div class="field">
+        <div class="field-top"><label for="g">重力加速度 g</label><output id="gVal">9.81 m/s²</output></div>
+        <input type="range" id="g" min="0.5" max="25" step="0.01" value="9.81">
+      </div>
+      <div class="field">
+        <div class="field-top"><label for="m">摆球质量 m</label><output id="mVal">1.00 kg</output></div>
+        <input type="range" id="m" min="0.2" max="5" step="0.05" value="1">
+      </div>
+      <div class="field">
+        <div class="field-top"><label for="b">阻尼系数 b</label><output id="bVal">0.020 N·m·s</output></div>
+        <input type="range" id="b" min="0" max="0.5" step="0.005" value="0.02">
+      </div>
+      <div class="divider"></div>
+      <div class="field">
+        <div class="field-top"><label for="theta0">初始摆角 θ₀</label><output id="theta0Val">35°</output></div>
+        <input type="range" id="theta0" min="-170" max="170" step="1" value="35">
+      </div>
+      <div class="field">
+        <div class="field-top"><label for="omega0">初始角速度 ω₀</label><output id="omega0Val">0.00 rad/s</output></div>
+        <input type="range" id="omega0" min="-6" max="6" step="0.05" value="0">
+      </div>
+      <div class="field">
+        <div class="field-top"><label for="speed">时间倍率</label><output id="speedVal">1.00×</output></div>
+        <input type="range" id="speed" min="0.1" max="3" step="0.05" value="1">
+      </div>
+      <!-- EXTEND:PANEL -->
+    </aside>
+  </div>
+  <!-- EXTEND:CHARTS -->
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ---- 物理模型 ----
+  // mL²θ'' = -mgL sinθ - bθ' + F₀ cos(ω_d t) L cosθ
+  const params = {
+    L: 1.0, g: 9.81, m: 1.0, b: 0.02,
+    theta0: 35 * Math.PI / 180, omega0: 0,
+    F0: 0, wd: Math.sqrt(9.81), speed: 1
+  };
+
+  const state = { th: params.theta0, om: params.omega0, t: 0 };
+  const approx = { th: params.theta0, om: params.omega0 }; // 小角近似对照
+  const trail = [];
+  let running = true;
+  let dragging = false;
+  const FIXED_DT = 1 / 240;
+
+  function deriv(s, t, smallAngle) {
+    const { L, g, m, b, F0, wd } = params;
+    const th = s.th, om = s.om;
+    const restoring = smallAngle ? -(g / L) * th : -(g / L) * Math.sin(th);
+    const damping = -(b / (m * L * L)) * om;
+    const driving = smallAngle
+      ? (F0 / (m * L)) * Math.cos(wd * t)
+      : (F0 / (m * L)) * Math.cos(wd * t) * Math.cos(th);
+    return { th: om, om: restoring + damping + driving };
+  }
+
+  function rk4(s, t, dt, smallAngle) {
+    const k1 = deriv(s, t, smallAngle);
+    const s2 = { th: s.th + k1.th * dt / 2, om: s.om + k1.om * dt / 2 };
+    const k2 = deriv(s2, t + dt / 2, smallAngle);
+    const s3 = { th: s.th + k2.th * dt / 2, om: s.om + k2.om * dt / 2 };
+    const k3 = deriv(s3, t + dt / 2, smallAngle);
+    const s4 = { th: s.th + k3.th * dt, om: s.om + k3.om * dt };
+    const k4 = deriv(s4, t + dt, smallAngle);
+    return {
+      th: s.th + dt / 6 * (k1.th + 2 * k2.th + 2 * k3.th + k4.th),
+      om: s.om + dt / 6 * (k1.om + 2 * k2.om + 2 * k3.om + k4.om)
+    };
+  }
+
+  function step(dt) {
+    const next = rk4(state, state.t, dt, false);
+    state.th = next.th; state.om = next.om; state.t += dt;
+    const nextA = rk4(approx, state.t - dt, dt, true);
+    approx.th = nextA.th; approx.om = nextA.om;
+    // 保持摆角在 [-π, π] 便于显示（整圈运动时仍连续积分）
+    while (state.th > Math.PI) state.th -= 2 * Math.PI;
+    while (state.th < -Math.PI) state.th += 2 * Math.PI;
+    while (approx.th > Math.PI) approx.th -= 2 * Math.PI;
+    while (approx.th < -Math.PI) approx.th += 2 * Math.PI;
+  }
+
+  function reset() {
+    state.th = params.theta0; state.om = params.omega0; state.t = 0;
+    approx.th = params.theta0; approx.om = params.omega0;
+    trail.length = 0;
+    // EXTEND:RESET
+  }
+
+  function energy() {
+    const { L, g, m } = params;
+    return {
+      k: 0.5 * m * L * L * state.om * state.om,
+      p: m * g * L * (1 - Math.cos(state.th))
+    };
+  }
+
+  // ---- 画布 ----
+  const canvas = document.getElementById("stage");
+  const ctx = canvas.getContext("2d");
+  let W = 0, H = 0, dpr = 1;
+
+  function resize(c) {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = c.getBoundingClientRect();
+    c.width = Math.max(1, Math.round(r.width * dpr));
+    c.height = Math.max(1, Math.round(r.height * dpr));
+    const g = c.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { w: r.width, h: r.height };
+  }
+
+  function css(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  function renderStage() {
+    const { w, h } = { w: W, h: H };
+    ctx.clearRect(0, 0, w, h);
+    const pivotX = w / 2, pivotY = Math.max(48, h * 0.14);
+    const pxPerM = Math.min(w, h) * 0.38 / 1.5;
+    const rod = params.L * pxPerM;
+    const bobX = pivotX + rod * Math.sin(state.th);
+    const bobY = pivotY + rod * Math.cos(state.th);
+    const bobR = Math.max(9, Math.min(20, 11 + params.m * 2));
+
+    // 背景网格
+    ctx.strokeStyle = css("--grid"); ctx.lineWidth = 1;
+    for (let x = 0; x <= w; x += 40) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+    }
+    for (let y = 0; y <= h; y += 40) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+
+    // 支架与竖直参考线
+    ctx.strokeStyle = css("--border"); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, pivotY); ctx.lineTo(w, pivotY); ctx.stroke();
+    ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = css("--muted"); ctx.globalAlpha = .5;
+    ctx.beginPath(); ctx.moveTo(pivotX, pivotY); ctx.lineTo(pivotX, pivotY + rod + 30); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+
+    // 摆角圆弧
+    const arcR = Math.min(58, rod * 0.32);
+    ctx.strokeStyle = css("--accent"); ctx.globalAlpha = .55; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(pivotX, pivotY, arcR, Math.PI / 2, Math.PI / 2 - state.th, state.th > 0);
+    ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.fillStyle = css("--accent"); ctx.font = "600 12px system-ui, sans-serif";
+    ctx.fillText((state.th * 180 / Math.PI).toFixed(1) + "°",
+      pivotX + (arcR + 10) * Math.sin(state.th / 2) + 6,
+      pivotY + (arcR + 10) * Math.cos(state.th / 2) + 4);
+
+    // 轨迹拖尾
+    if (trail.length > 1) {
+      for (let i = 1; i < trail.length; i++) {
+        ctx.beginPath();
+        ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
+        ctx.lineTo(trail[i].x, trail[i].y);
+        ctx.strokeStyle = css("--accent-2");
+        ctx.globalAlpha = 0.04 + 0.65 * (i / trail.length);
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // 摆线
+    ctx.strokeStyle = css("--text"); ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(pivotX, pivotY); ctx.lineTo(bobX, bobY); ctx.stroke();
+
+    // 支点
+    ctx.fillStyle = css("--text");
+    ctx.beginPath(); ctx.arc(pivotX, pivotY, 5, 0, Math.PI * 2); ctx.fill();
+
+    // 摆球
+    const grad = ctx.createRadialGradient(bobX - bobR * .3, bobY - bobR * .35, bobR * .1, bobX, bobY, bobR);
+    grad.addColorStop(0, "#93c5fd");
+    grad.addColorStop(1, css("--accent"));
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(bobX, bobY, bobR, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = css("--surface"); ctx.lineWidth = 2; ctx.stroke();
+
+    // EXTEND:RENDER_STAGE
+  }
+
+  function updateHUD() {
+    const e = energy();
+    document.getElementById("hudTheta").textContent = (state.th * 180 / Math.PI).toFixed(1) + "°";
+    document.getElementById("hudOmega").textContent = state.om.toFixed(2) + " rad/s";
+    document.getElementById("hudEnergy").textContent = (e.k + e.p).toFixed(3) + " J";
+    document.getElementById("hudTime").textContent = state.t.toFixed(2) + " s";
+    // EXTEND:HUD
+  }
+
+  // ---- 拖拽交互 ----
+  function pointerAngle(ev) {
+    const r = canvas.getBoundingClientRect();
+    const x = ev.clientX - r.left, y = ev.clientY - r.top;
+    const pxPerM = Math.min(W, H) * 0.38 / 1.5;
+    const pivotX = W / 2, pivotY = Math.max(48, H * 0.14);
+    const dx = x - pivotX, dy = Math.max(1, y - pivotY);
+    return { th: Math.atan2(dx, dy), dist: Math.hypot(dx, dy) / pxPerM };
+  }
+  canvas.addEventListener("pointerdown", ev => {
+    const p = pointerAngle(ev);
+    const pivotX = W / 2, pivotY = Math.max(48, H * 0.14);
+    const rod = params.L * Math.min(W, H) * 0.38 / 1.5;
+    const bobX = pivotX + rod * Math.sin(state.th), bobY = pivotY + rod * Math.cos(state.th);
+    if (Math.hypot(ev.clientX - canvas.getBoundingClientRect().left - bobX,
+                   ev.clientY - canvas.getBoundingClientRect().top - bobY) > Math.max(36, rod * 0.45)
+        && Math.abs(p.dist - params.L) > 0.9) return;
+    dragging = true;
+    canvas.classList.add("dragging");
+    canvas.setPointerCapture(ev.pointerId);
+    state.th = p.th; state.om = 0;
+    approx.th = p.th; approx.om = 0;
+    trail.length = 0;
+  });
+  canvas.addEventListener("pointermove", ev => {
+    if (!dragging) return;
+    const p = pointerAngle(ev);
+    state.th = p.th; state.om = 0;
+    approx.th = p.th; approx.om = 0;
+  });
+  function endDrag() {
+    if (!dragging) return;
+    dragging = false;
+    canvas.classList.remove("dragging");
+    // EXTEND:END_DRAG
+  }
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+
+  // ---- 控件绑定 ----
+  const inputs = ["L", "g", "m", "b", "theta0", "omega0", "speed"];
+  const fmt = {
+    L: v => v.toFixed(2) + " m",
+    g: v => v.toFixed(2) + " m/s²",
+    m: v => v.toFixed(2) + " kg",
+    b: v => v.toFixed(3) + " N·m·s",
+    theta0: v => v.toFixed(0) + "°",
+    omega0: v => v.toFixed(2) + " rad/s",
+    speed: v => v.toFixed(2) + "×"
+  };
+  function syncControls() {
+    for (const id of inputs) {
+      const val = id === "theta0" ? params[id] * 180 / Math.PI : params[id];
+      document.getElementById(id).value = val;
+      document.getElementById(id + "Val").textContent = fmt[id](val);
+    }
+    // EXTEND:SYNC_CONTROLS
+  }
+  for (const id of inputs) {
+    document.getElementById(id).addEventListener("input", ev => {
+      const v = parseFloat(ev.target.value);
+      params[id] = id === "theta0" ? v * Math.PI / 180 : v;
+      document.getElementById(id + "Val").textContent = fmt[id](v);
+      // EXTEND:ON_INPUT
+      if (id === "theta0" || id === "omega0") reset();
+    });
+  }
+  const playBtn = document.getElementById("playBtn");
+  playBtn.addEventListener("click", () => {
+    running = !running;
+    playBtn.textContent = running ? "⏸ 暂停" : "▶ 播放";
+  });
+  document.getElementById("stepBtn").addEventListener("click", () => {
+    running = false; playBtn.textContent = "▶ 播放";
+    for (let i = 0; i < 4; i++) step(FIXED_DT);
+  });
+  document.getElementById("resetBtn").addEventListener("click", reset);
+  document.getElementById("themeBtn").addEventListener("click", () => {
+    const root = document.documentElement;
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+  });
+
+  // ---- 主循环 ----
+  let last = performance.now(), acc = 0;
+  function loop(now) {
+    const frame = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (running && !dragging) {
+      acc += frame * params.speed;
+      let steps = 0;
+      while (acc >= FIXED_DT && steps < 240) { step(FIXED_DT); acc -= FIXED_DT; steps++; }
+      if (steps >= 240) acc = 0;
+    }
+    if (!dragging) {
+      const pxPerM = Math.min(W, H) * 0.38 / 1.5;
+      trail.push({
+        x: W / 2 + params.L * pxPerM * Math.sin(state.th),
+        y: Math.max(48, H * 0.14) + params.L * pxPerM * Math.cos(state.th)
+      });
+      if (trail.length > 90) trail.shift();
+    }
+    renderStage();
+    updateHUD();
+    // EXTEND:LOOP
+    requestAnimationFrame(loop);
+  }
+  function onResize() { const s = resize(canvas); W = s.w; H = s.h; }
+  window.addEventListener("resize", onResize);
+  onResize();
+  syncControls();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
